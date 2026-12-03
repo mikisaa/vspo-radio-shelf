@@ -230,8 +230,16 @@ export function mergeEntries(current, incoming, source = 'feed') {
       if (!edited.has(field) && !prev[field] && next[field]) changes[field] = next[field];
     }
     const correction = source === 'feed' ? CONFIRMED_DATE_CORRECTIONS[next.key] : null;
-    if (correction && prev.source === 'feed' && !edited.has('date')
-      && prev.date === correction.from && next.date === correction.to) {
+    // A shared catalog may explicitly record prior incorrect dates, but only migrate
+    // a known old feed-derived value. An older/stale feed cannot undo this correction.
+    const previousDates = source === 'feed' && Array.isArray(raw.dateCorrectionFrom)
+      ? raw.dateCorrectionFrom.filter(d => typeof d === 'string' && cleanDate(d) === d && d !== next.date)
+      : [];
+    const confirmedCorrection = next.date && (
+      (correction && prev.date === correction.from && next.date === correction.to)
+      || previousDates.includes(prev.date)
+    );
+    if (confirmedCorrection && prev.source === 'feed' && !edited.has('date')) {
       changes.date = next.date;
     }
     if (!edited.has('title') && next.title) {

@@ -110,6 +110,14 @@ export function validateCatalogIntegrity(previousCatalog, nextCatalog) {
     if (item.date !== '' && cleanDate(item.date) !== item.date) {
       throw new Error(`catalog.items[${i}]: 日付が不正です (${item.date})`);
     }
+    if ('dateCorrectionFrom' in item) {
+      const dates = item.dateCorrectionFrom;
+      if (!item.date || !Array.isArray(dates) || dates.length === 0 || dates.length > 10
+        || new Set(dates).size !== dates.length
+        || dates.some(d => typeof d !== 'string' || !d || cleanDate(d) !== d || d === item.date)) {
+        throw new Error(`catalog.items[${i}]: dateCorrectionFrom が不正です`);
+      }
+    }
     if (typeof item.hosts !== 'string' || item.hosts.length > 160) {
       throw new Error(`catalog.items[${i}]: hosts が不正です`);
     }

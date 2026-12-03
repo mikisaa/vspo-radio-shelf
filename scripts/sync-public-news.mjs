@@ -383,6 +383,11 @@ export async function syncCatalogFromPublicNews({
 
       if (existingByKey.has(extracted.key)) {
         const existing = existingByKey.get(extracted.key);
+        // An explicitly corrected date is authoritative over a known stale public NEWS date.
+        // Dropping only that old date still lets later verified titles/casts be enriched.
+        if (Array.isArray(existing.dateCorrectionFrom) && existing.dateCorrectionFrom.includes(extracted.date)) {
+          extracted.date = '';
+        }
         const canEnrich = canUpgradeProvisionalTitle(existing.title, extracted.title)
           || (!existing.hosts && Boolean(extracted.hosts))
           || (!existing.date && Boolean(extracted.date));

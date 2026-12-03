@@ -41,9 +41,9 @@ test('v1.6: catalog.json が119件以上・URL重複なし・既存118件保持�
     hosts: '兎咲ミミ/紡木こかげ',
     notes: ''
   });
-  // Service Worker v9 更新確認
+  // Service Worker v10 更新確認
   const swSource = fs.readFileSync(path.join(rootDir, 'sw.js'), 'utf8');
-  assert.match(swSource, /const\s+CACHE_NAME\s*=\s*'radio-shelf-v9'/);
+  assert.match(swSource, /const\s+CACHE_NAME\s*=\s*'radio-shelf-v10'/);
 });
 
 test('v1.6: 手動補完用 workflow_dispatch / CLI 入力値検証（validateManualEnrichInputs）', () => {
@@ -431,4 +431,49 @@ test('旧日付の公式NEWSを再取得しても確認済み第77・78回を上
   assert.equal(out.status, 'no_updates');
   assert.deepEqual(out.skippedKnown, ['radio121', 'radio120']);
   assert.equal(fs.readFileSync(catalogPath, 'utf8'), before);
+});
+
+test('将来の明示的な日付訂正は未編集の共通カタログ由来データだけに反映', () => {
+  const base = {url: 'https://fc.vspo.jp/gallery/radio950', title: '第79回ラジオ', date: '2026-12-03', hosts: '', notes: ''};
+  const old = normalizeEpisode({...base, heard: true, favorite: true, notes: '保存メモ'}, 'feed');
+  const updated = {...base, date: '2026-12-10', dateCorrectionFrom: ['2026-12-03']};
+  const merged = mergeEntries([old], [updated], 'feed').entries[0];
+  assert.equal(merged.date, '2026-12-10');
+  assert.equal(merged.heard, true);
+  assert.equal(merged.favorite, true);
+  assert.equal(merged.notes, '保存メモ');
+  assert.equal(mergeEntries([merged], [base], 'feed').entries[0].date, '2026-12-10');
+  assert.equal(mergeEntries([{...old, userEdited: ['date']}], [updated], 'feed').entries[0].date, '2026-12-03');
+  assert.equal(mergeEntries([{...old, source: 'local'}], [updated], 'feed').entries[0].date, '2026-12-03');
+  assert.equal(mergeEntries([old], [updated], 'local').entries[0].date, '2026-12-03');
+  assert.equal(mergeEntries([{...old, date: '2026-12-04'}], [updated], 'feed').entries[0].date, '2026-12-04');
+  assert.equal(mergeEntries([old], [{...updated, dateCorrectionFrom: ['2026-12-04']}], 'feed').entries[0].date, '2026-12-03');
+  assert.equal(validateCatalogIntegrity(null, {items:[updated]}), true);
+  for (const dates of [[], ['2026-12-10'], ['2026-02-30'], ['2026-12-03','2026-12-03'], '2026-12-03']) {
+    assert.throws(() => validateCatalogIntegrity(null, {items:[{...updated,dateCorrectionFrom: dates}]}), /dateCorrectionFrom/);
+  }
+});
+
+test('日付修正済みの仮登録は、旧日付NEWSに正式情報が追記されても安全に補完', async t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vspo-future-date-correction-'));
+  t.after(() => fs.rmSync(tmp, {recursive: true, force: true}));
+  const catalogPath = path.join(tmp, 'catalog.json');
+  const key = 'radio950';
+  const url = 'https://fc.vspo.jp/gallery/' + key;
+  const entry = {url, title:'第79回ラジオ', date:'2026-12-10', dateCorrectionFrom:['2026-12-03'], hosts:'', notes:''};
+  fs.writeFileSync(catalogPath, JSON.stringify({version:'test', items:[entry]}));
+  const listUrl = 'https://fc.vspo.jp/post', newsUrl = 'https://fc.vspo.jp/post/news950';
+  const list = `<!doctype html><html><body><main><a href="${newsUrl}"><p>2026年12月03日</p><p>ラジオ詳細追記のお知らせ</p></a></main></body></html>`;
+  const article = `<!doctype html><html><body><main><p>NEWS 2026/12/03</p><div class="post-show"><div><p>【第79回】テスト番組【出演者A/出演者B】</p><p>${url}</p></div></div></main></body></html>`;
+  const out = await syncCatalogFromPublicNews({
+    catalogPath, write: true,
+    now: () => new Date('2026-12-11T12:00:00Z'),
+    fetchImpl: async u => ({ok: true,status:200,url:u,headers:{get:()=>null},text:async()=>u===listUrl ? list : article})
+  });
+  assert.equal(out.enriched, 1);
+  const saved = JSON.parse(fs.readFileSync(catalogPath, 'utf8')).items[0];
+  assert.equal(saved.date, '2026-12-10');
+  assert.deepEqual(saved.dateCorrectionFrom, ['2026-12-03']);
+  assert.equal(saved.title, '【第79回】テスト番組');
+  assert.equal(saved.hosts, '出演者A/出演者B');
 });
