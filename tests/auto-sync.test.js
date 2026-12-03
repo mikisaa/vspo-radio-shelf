@@ -412,8 +412,11 @@ test('11. iPhoneでの新着同期：既存データ・お気に入り・視聴�
   });
   const iphoneHidden = ['radio5'];
 
+  // Keep the newest-first assertion valid as the real shared catalog grows.
+  const latestDate = baseCatalog.items.map(x => x.date).filter(Boolean).sort().at(-1);
+  const nextDate = new Date(Date.parse(`${latestDate}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
   const remoteCatalogItems = [
-    {url: `https://fc.vspo.jp/gallery/${NEXT_RADIO_A}`, title: '第77回ラジオ', date: '2026-11-26', hosts: '', notes: ''},
+    {url: `https://fc.vspo.jp/gallery/${NEXT_RADIO_A}`, title: '第77回ラジオ', date: nextDate, hosts: '', notes: ''},
     ...baseCatalog.items
   ];
 

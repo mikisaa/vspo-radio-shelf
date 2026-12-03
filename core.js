@@ -6,6 +6,10 @@ export const LEGACY_CATALOG_DEFAULTS = {
   radio40: {url: 'https://fc.vspo.jp/ja/gallery/radio40', title: '第20回ラジオ（再投稿版）', date: '2025-05-13', hosts: '', notes: '公式ニュース news70 より確認。再投稿版。'},
   radio22: {url: 'https://fc.vspo.jp/ja/gallery/radio22', title: '第2回ラジオ', date: '2024-12-26', hosts: '', notes: '公式ニュース news38 より確認'}
 };
+// Narrow migration for erroneous dates previously shipped by the shared catalog.
+const CONFIRMED_DATE_CORRECTIONS = {
+  radio120: {from: '2026-11-19', to: '2026-11-26'}
+};
 export const INITIAL_CATALOG = [
   {"url":"https://fc.vspo.jp/gallery/radio118","title":"【第75回】ぶいすぽっ！の雑談部今日も解散できません！","date":"2026-11-12","hosts":"兎咲ミミ/蝶屋はなび","notes":""},
   {"url":"https://fc.vspo.jp/gallery/radio117","title":"【第74回】ぶいすぽっ！の雑談部今日も解散できません！","date":"2026-11-05","hosts":"兎咲ミミ/蝶屋はなび","notes":""},
@@ -224,6 +228,11 @@ export function mergeEntries(current, incoming, source = 'feed') {
     const changes = {};
     for (const field of ['date', 'hosts']) {
       if (!edited.has(field) && !prev[field] && next[field]) changes[field] = next[field];
+    }
+    const correction = source === 'feed' ? CONFIRMED_DATE_CORRECTIONS[next.key] : null;
+    if (correction && prev.source === 'feed' && !edited.has('date')
+      && prev.date === correction.from && next.date === correction.to) {
+      changes.date = next.date;
     }
     if (!edited.has('title') && next.title) {
       if (/^ラジオ（radio\d+）$/.test(prev.title) && next.title !== prev.title) {
