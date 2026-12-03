@@ -1,6 +1,13 @@
 {
-  "version": "2026-11-26-auto-news",
+  "version": "2026-12-03-auto-news",
   "items": [
+    {
+      "url": "https://fc.vspo.jp/gallery/radio121",
+      "title": "第78回ラジオ",
+      "date": "2026-12-03",
+      "hosts": "",
+      "notes": ""
+    },
     {
       "url": "https://fc.vspo.jp/gallery/radio120",
       "title": "第77回ラジオ",
